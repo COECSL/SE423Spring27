@@ -1,0 +1,1 @@
+This is a good place to store your Python files so that when you "git add workspace" your Python files will also be sent to git.  

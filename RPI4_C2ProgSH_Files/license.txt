@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<licenses>
+    <lic>
+        <user>DC-A6-32-E5-76-72</user>
+        <id>179fd4bd-7d1b-4b6e-91f5-a45e9173b333</id>
+        <issued>2022/07/27 06:45:22 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454721854</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>iXRSFxxf6GyJPr7sES6KYPTkBo+UG5PyUx7Ibiemmi/w6vf0G05QylTNvwHA/pPGViHHzwVc2147H2mpkrOkhA==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-EF-1A-EC</user>
+        <id>18d7ee57-d0a1-4cba-844b-97cd46d60eed</id>
+        <issued>2022/07/27 06:46:15 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454775287</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>O/QtiZag2rLYUiFsdtLtk9LwJB3hOAnEjK07C1xZ2fwTy997+fEKG5pAS7GBH8fbblMhSoBtFEaNk9JBhLuQEQ==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-E7-38-05</user>
+        <id>14e9f82c-a061-4da0-ad6b-176563cc679c</id>
+        <issued>2022/07/27 06:46:59 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454819141</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>RTAQ/V7ZKYb2Pm69LDhSOSPIPORsZXfHjJXh16RTA+346ERIB41ZHysHfz0EaiOJeiBb+WKfqLhydS/99vKPcw==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-EF-76-F3</user>
+        <id>d02cfc93-e304-4973-b273-f48b24e99956</id>
+        <issued>2022/07/27 06:47:24 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454843905</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>NbWSgGHsT4uQ7j1YYHr3pyMbRtNKUU/VGUboKfL1Al5D8BljqvE3rQLY5wgilxtK4c2Tt5WWKhaL84JT2B+j4A==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-E7-1A-C9</user>
+        <id>e8f8099c-f86a-4147-9305-c8a7f048b6b1</id>
+        <issued>2022/07/27 06:47:52 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454872685</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>i8ntsvyVuNeJ9NmCESKy92ea9tO68N2uny3ahS0HOfUSRWQqUFECPC5WTClSiSkXINBOFBplbqZttavhOw734g==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-E7-38-77</user>
+        <id>7e073b78-31bd-4b47-8422-fe12e2e057de</id>
+        <issued>2022/07/27 06:48:42 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454921838</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>BL/VwStq7vYaKY11XI+TN87QdmMgZv9LbBc1WGyhOUo27l17OYow/AWp4KAjscozjIP1htbBm1HweUhqg2+UQA==</signature>
+    </lic>
+    <lic>
+        <user>E4-5F-01-2E-73-65</user>
+        <id>565a4392-a31d-46dc-88fb-5598da6a273d</id>
+        <issued>2022/07/27 06:49:24 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454964577</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>WQydVGJtzWqdmn6DjajpYytGHNW0SdPp+w7xlCkDEIo/+D/yVjQXCbTl5e+VA2Xa5txP6J95sAdB6/AYnKR7iQ==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-E7-36-46</user>
+        <id>320f40d1-f3ff-49e9-a7d6-58614fe13392</id>
+        <issued>2022/07/27 06:49:59 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690454999320</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>E7r80idj/K17QqOGJ+KvS5gBiG4WKQdMyuyp6bJOjqQMgZUfxrZQPksQ5DTkdzwJepQI6elsXkEi/onSuZOjBA==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-EC-E5-02</user>
+        <id>32c65e88-56dd-48fd-84ce-0674e641db7f</id>
+        <issued>2022/07/27 06:50:31 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690455031328</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>i0fq4UPHfRlnBfYkC+pnZIpIXwE0KVF5jRLiyRbAnfTITLPNlQlw3FaE2ziu49SrHVzib6Mbw1epmcRc+JdWqw==</signature>
+    </lic>
+    <lic>
+        <user>DC-A6-32-EC-ED-3C</user>
+        <id>c95b8850-f210-41ec-bcf7-c6adb68fa5d6</id>
+        <issued>2022/07/27 06:51:31 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690455091492</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>HpsY8y5YD6+/KVhfFEnmQdncD3C4dCKSRPwnjXftKQNS7b3EfmD+GE465EDu4Gf0XWFAJojR5Y/oVDuzoJA/2A==</signature>
+    </lic>    
+    <lic>
+        <user>DC-A6-32-E7-37-96C</user>
+        <id>ac500c45-abdf-4341-b6d1-91887ac5e5de</id>
+        <issued>2022/07/27 06:51:59 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690455119313</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>YowvH+ZrngkA+nFLBiCAbphFCy6IJ2BIbdodGHs7KQv0i8qj+AMutaoTLLbBH00UzxxzfFYXnj7kQns6SmIloA==</signature>
+    </lic>
+    <lic>
+        <user>E4-5F-01-4F-FD-38</user>
+        <id>c5cff0ac-078e-4758-8d5d-beefc862a166</id>
+        <issued>2022/07/27 06:52:34 BOT</issued>
+        <features>prog=2.0</features>
+        <level>1</level>
+        <expires>1690455154719</expires>
+        <key />
+        <info0>Daniel Block</info0>
+        <info1>d-block@illinois.edu</info1>
+        <info2>free academic license</info2>
+        <signature>Zes5B97lBxUQtSiMu9zw7ExAFA2rsNkWM4UgGfayfN/jeMaiQC3TKdUsxuZsF91LgjjYty2pJdRv9equolfLTA==</signature>
+    </lic>  
+</licenses>
+

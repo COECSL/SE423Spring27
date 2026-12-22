@@ -1,0 +1,14 @@
+Easiest to do everything in ~/.wine/cdrive/'Program Files'/C2Prog
+
+first check for com port in ~/.wine/dosdevices
+check link by readlink -f com2
+
+to Program
+C2ProgShell.exe -program=labstarter_CLA2.ehx -port=COM2
+
+c2p-cli program --port=/dev/???? labstarter_CLA2.ehx
+
+need to install WiringPi on RPI4
+
+https://github.com/WiringPi/WiringPi
+
