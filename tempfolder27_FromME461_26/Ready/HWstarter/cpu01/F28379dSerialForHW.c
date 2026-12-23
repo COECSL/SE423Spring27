@@ -15,14 +15,19 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerial.h>
+#include <F28379dSerialForHW.h>
 #include <F2837xD_sci.h>
+#include "LEDPatterns.h"
+#include "F2837xD_SWPrioritizedIsrLevels.h"
 
 serialSCIA_t SerialA;
 serialSCIB_t SerialB; 
 serialSCIC_t SerialC;
 serialSCID_t SerialD;
 
+// Maybe add these if using ESP8266
+//extern float turn;
+//extern uint16_t UARTPrint;
 char RXAdata = 0;
 char RXBdata = 0;
 char RXCdata = 0;
@@ -32,6 +37,13 @@ uint32_t numRXB = 0;
 uint32_t numRXC = 0;
 uint32_t numRXD = 0;
 
+int16_t ESP8266whichcommand = 0;
+int16_t ESP8266insidecommands = 0;
+char sendto8266[99];
+char send8266Command[64];
+int16_t send8266CommandSize = 0;
+int16_t sendingto8266 = 0;
+int16_t sendtoSize = 0;
 
 uint16_t COMB_state = 0;
 uint16_t COMBLSB = 0;
@@ -43,6 +55,11 @@ uint16_t received_CAM_countThreshold2 = 0;
 uint16_t NewCAMDataThreshold2 = 0;  // Flag new data
 CAMRecFloats_t DataFromCameraThreshold2;
 float fromCAMvaluesThreshold2[CAMNUM_FROM_FLOATS];
+
+uint16_t received_CAM_countAprilTag1 = 0;
+uint16_t NewCAMDataAprilTag1 = 0;  // Flag new data
+CAMRecFloats_t DataFromCameraAprilTag1;
+float fromCAMvaluesAprilTag1[CAMNUM_FROM_FLOATS];
 
 uint16_t tempLSB = 0;
 PYRecFloats_t DataFromPython;
@@ -68,6 +85,15 @@ int16_t received_path_count = 0;
 int16_t newAstarPath = 0;
 
 
+float myfloat1=0;
+//float myfloat2=0;
+int16_t collect = 0;
+char gusarray[50];
+int16_t g = 0;
+char debug_array[100];
+int16_t debugi = 0;
+char sendback[10];
+char past4[4] = {'\0','\0','\0','\0'};
 
 // for SerialA
 uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud)
@@ -558,7 +584,15 @@ uint16_t serial_sendSCID(serialSCID_t *s, char *data, uint16_t len)
 #pragma CODE_SECTION(TXAINT_data_sent, ".TI.ramfunc");
 #endif
 __interrupt void TXAINT_data_sent(void)
-{
+{    
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_2;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCIA_1(&SerialA.TX,0,&data) == 0) {
         while ( (buf_readSCIA_1(&SerialA.TX,0,&data) == 0)
@@ -571,6 +605,8 @@ __interrupt void TXAINT_data_sent(void)
     }
     SerialA.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -579,7 +615,15 @@ __interrupt void TXAINT_data_sent(void)
 #pragma CODE_SECTION(TXBINT_data_sent, ".TI.ramfunc");
 #endif
 __interrupt void TXBINT_data_sent(void)
-{
+{    
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_4;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCIB_1(&SerialB.TX,0,&data) == 0) {
         while ( (buf_readSCIB_1(&SerialB.TX,0,&data) == 0)
@@ -592,6 +636,8 @@ __interrupt void TXBINT_data_sent(void)
     }
     SerialB.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -601,6 +647,15 @@ __interrupt void TXBINT_data_sent(void)
 #endif
 __interrupt void TXCINT_data_sent(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_6;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+
     char data;
     if (buf_readSCIC_1(&SerialC.TX,0,&data) == 0) {
         while ( (buf_readSCIC_1(&SerialC.TX,0,&data) == 0)
@@ -613,6 +668,8 @@ __interrupt void TXCINT_data_sent(void)
     }
     SerialC.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 //for serialD
@@ -621,6 +678,14 @@ __interrupt void TXCINT_data_sent(void)
 #endif
 __interrupt void TXDINT_data_sent(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_8;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCID_1(&SerialD.TX,0,&data) == 0) {
         while ( (buf_readSCID_1(&SerialD.TX,0,&data) == 0)
@@ -633,6 +698,8 @@ __interrupt void TXDINT_data_sent(void)
     }
     SerialD.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 //for SerialA
@@ -641,6 +708,14 @@ __interrupt void TXDINT_data_sent(void)
 #endif
 __interrupt void RXAINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                          // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_1;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     RXAdata = SciaRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -657,6 +732,8 @@ __interrupt void RXAINT_recv_ready(void)
 
     SciaRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 
 }
 
@@ -666,6 +743,14 @@ __interrupt void RXAINT_recv_ready(void)
 #endif
 __interrupt void RXBINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_3;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;    
     RXBdata = ScibRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -746,7 +831,8 @@ __interrupt void RXBINT_recv_ready(void)
 
     ScibRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
-
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -756,6 +842,15 @@ __interrupt void RXBINT_recv_ready(void)
 #endif
 __interrupt void RXCINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_5;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+    
     RXCdata = ScicRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -766,12 +861,178 @@ __interrupt void RXCINT_recv_ready(void)
         ScicRegs.SCIFFRX.bit.RXFIFORESET = 1;
     } else {
         RXCdata = RXCdata & 0x00FF;
+		if (ESP8266insidecommands == 1) {
+			if (ESP8266whichcommand == 1) {
+				past4[0] = RXCdata;
+				if ((past4[0]=='\n') && (past4[1]=='\r') && (past4[2]=='K') && (past4[3]=='O')) {
+
+					ESP8266whichcommand = 2;
+					displayLEDletter(1);
+					serial_sendSCIC(&SerialC,"AT+CWMODE=3\r\n",strlen("AT+CWMODE=3\r\n"));
+					past4[0] = '\0';
+					past4[1] = '\0';
+					past4[2] = '\0';
+					past4[3] = '\0';
+				}
+				past4[3] = past4[2];
+				past4[2] = past4[1];
+				past4[1] = past4[0];
+			} else if (ESP8266whichcommand == 2) {
+				past4[0] = RXCdata;
+				if ((past4[0]=='\n') && (past4[1]=='\r') && (past4[2]=='K') && (past4[3]=='O')) {
+
+					ESP8266whichcommand = 3;
+					displayLEDletter(2);
+					
+					serial_sendSCIC(&SerialC,"AT+CWJAP=\"COECSLNIGHT\",\"f33dback5\"\r\n",strlen("AT+CWJAP=\"COECSLNIGHT\",\"f33dback5\"\r\n"));
+					past4[0] = '\0';
+					past4[1] = '\0';
+					past4[2] = '\0';
+					past4[3] = '\0';
+				}
+				past4[3] = past4[2];
+				past4[2] = past4[1];
+				past4[1] = past4[0];
+			} else if (ESP8266whichcommand == 3) {
+				past4[0] = RXCdata;
+				if ((past4[0]=='\n') && (past4[1]=='\r') && (past4[2]=='K') && (past4[3]=='O')) {
+
+					displayLEDletter(3);
+					ESP8266whichcommand = 4;
+					serial_sendSCIC(&SerialC, "AT+CIPSTA=\"192.168.1.58\"\r\n", strlen("AT+CIPSTA=\"192.168.1.58\"\r\n")); //IP address to type into labview
+					past4[0] = '\0';
+					past4[1] = '\0';
+					past4[2] = '\0';
+					past4[3] = '\0';
+				}
+				past4[3] = past4[2];
+				past4[2] = past4[1];
+				past4[1] = past4[0];
+			} else if (ESP8266whichcommand == 4) {
+				past4[0] = RXCdata;
+				if ((past4[0]=='\n') && (past4[1]=='\r') && (past4[2]=='K') && (past4[3]=='O')) {
+
+					displayLEDletter(4);
+					ESP8266whichcommand = 5;
+					serial_sendSCIC(&SerialC,"AT+CIPMUX=1\r\n", strlen("AT+CIPMUX=1\r\n"));
+					past4[0] = '\0';
+					past4[1] = '\0';
+					past4[2] = '\0';
+					past4[3] = '\0';
+				}
+				past4[3] = past4[2];
+				past4[2] = past4[1];
+				past4[1] = past4[0];
+			} else if (ESP8266whichcommand == 5) {
+				past4[0] = RXCdata;
+				if ((past4[0]=='\n') && (past4[1]=='\r') && (past4[2]=='K') && (past4[3]=='O')) {
+
+					ESP8266whichcommand = 6;
+					displayLEDletter(5);
+					serial_sendSCIC(&SerialC,"AT+CIPSERVER=1,1336\r\n", strlen("AT+CIPSERVER=1,1336\r\n")); //1336 is the port to  type into Labview
+					past4[0] = '\0';
+					past4[1] = '\0';
+					past4[2] = '\0';
+					past4[3] = '\0';
+				}
+				past4[3] = past4[2];
+				past4[2] = past4[1];
+				past4[1] = past4[0];
+			} else if (ESP8266whichcommand == 6) {
+				past4[0] = RXCdata;
+				if ((past4[0]=='\n') && (past4[1]=='\r') && (past4[2]=='K') && (past4[3]=='O')) {
+
+					displayLEDletter(6);
+					ESP8266whichcommand = 12;  // should never get in 12
+					ESP8266insidecommands = 0;
+					past4[0] = '\0';
+					past4[1] = '\0';
+					past4[2] = '\0';
+					past4[3] = '\0';
+				}
+				past4[3] = past4[2];
+				past4[2] = past4[1];
+				past4[1] = past4[0];
+
+			} else if (ESP8266whichcommand == 12) {
+				sendback[0] = ' ';
+				sendback[1] = 'D';
+				sendback[2] = 'a';
+				sendback[3] = 'n';
+				displayLEDletter(0xF);
+				serial_sendSCIA(&SerialA,sendback,4);
+			}
+
+			sendback[0] = RXCdata;
+			serial_sendSCIA(&SerialA,sendback,1);
+		} else {  // ESP8266insidecommands == 0
+			// for now just echo char
+			if (sendingto8266 == 1) {
+				if (RXCdata == '>') {
+					serial_sendSCIC(&SerialC,sendto8266,sendtoSize);
+					sendingto8266 = 0;
+				}
+			} else if (collect==0){
+				if (RXCdata == '*'){ //Reading from teraterm, looking for * symbol to start collecting into gusarray, maybe have  different symbols for different notes?
+					collect = 1;
+					g = 0;
+				}
+			} else if (collect==1){ //If collect == 1, this is what we want to mainly edit
+				if (RXCdata =='a') {
+					sendingto8266 = 1;
+					// Dan Block change when using 8266
+					//sendtoSize = sprintf(sendto8266,"%.5f\r\n",turn);
+					float dantmp = 0.0;
+					sendtoSize = sprintf(sendto8266,"%.5f\r\n",dantmp);
+					if (sendtoSize <= 9) {
+						send8266CommandSize = strlen("AT+CIPSEND=0,0\r\n");  // second zero is place holder for a number 1 to 9
+					} else {
+						if (sendtoSize > 99) {
+							sendtoSize = 99;
+							sendto8266[97] = '\r';
+							sendto8266[98] = '\n';
+						}
+						send8266CommandSize = strlen("AT+CIPSEND=0,00\r\n"); // second zero zero is place holder for a number 10 to 99
+					}
+					sprintf(send8266Command,"AT+CIPSEND=0,%d\r\n",sendtoSize);
+					serial_sendSCIC(&SerialC,send8266Command,send8266CommandSize); //AT+CIPSEND is send command on chip. 0,3: Not sure what 0 is for (id?) but the 3 corresponds to length being sent.
+
+					collect = 0;
+					g=0;
+				} else if (RXCdata =='\n'){ //End of array, should collect 1 or 2 floats from the * statement and turn it into myfloat variables, depending on labview
+					gusarray[g]='\0';
+					//sscanf(gusarray,"%f %f",&myfloat1,&myfloat2);
+					sscanf(gusarray,"%f",&myfloat1);
+
+					//turn = myfloat1;
+					//UARTPrint = 1;
+
+					collect = 0;
+					g=0;
+				} else {
+					gusarray[g]=RXCdata;
+					g++;
+					if (g>=50){
+						g = 0;
+					}
+				}
+			}
+			if (debugi < 100) {
+				debug_array[debugi] = RXCdata;
+				debugi++;
+			}
+			sendback[0] = RXCdata;
+			serial_sendSCIA(&SerialA,sendback,1);
+		}
         numRXC ++;
 
     }
+	
 
     ScicRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 
@@ -782,6 +1043,14 @@ __interrupt void RXCINT_recv_ready(void)
 #endif
 __interrupt void RXDINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     uint16_t i = 0;//for loop
     RXDdata = ScidRegs.SCIRXBUF.all;
 
@@ -795,7 +1064,7 @@ __interrupt void RXDINT_recv_ready(void)
         RXDdata = RXDdata & 0x00FF;
         if (com_state == 0) {
             if (RXDdata == '*') {
-                com_state = 1; 
+                com_state = 1; //for receiving path
             } else if (RXDdata == 'O') {
                 com_state = 2; //for receiving optitrack data
             } else {
@@ -803,7 +1072,7 @@ __interrupt void RXDINT_recv_ready(void)
             }
         } else if (com_state == 1) {
             if (RXDdata == '*') {
-                com_state = 10; 
+                com_state = 10; // into the read mode
                 received_path_count = 0;
                 newAstarPath = 0;
             } else if (RXDdata == '$') {
@@ -917,6 +1186,8 @@ __interrupt void RXDINT_recv_ready(void)
     numRXD ++;
     ScidRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 
@@ -933,4 +1204,6 @@ uint16_t serial_printf(serialSCIA_t *s, char *fmt, ...)
 
     return serial_sendSCIA(s,serial_printf_bufSCIA,strlen(serial_printf_bufSCIA));
 }
+
+
 
