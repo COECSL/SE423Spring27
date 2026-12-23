@@ -15,7 +15,7 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerial.h>
+#include <F28379dSerialForHW.h>
 #include <F2837xD_sci.h>
 #include "LEDPatterns.h"
 #include "F2837xD_SWPrioritizedIsrLevels.h"

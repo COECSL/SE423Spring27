@@ -21,7 +21,7 @@ void init_EPWM1and2(void);
 void init_ADCsAndDACs(void);
 void InitSE423DefaultGPIO(void);
 void PostSWI1(void);
-void PostSWI2(void);
+//void PostSWI2(void);  Defined in Serial functions
 void PostSWI3(void);
 void PIcontrol(float *uLeftlocal,float *uRightlocal,float vreflocal, float turnlocal, float LeftWheellocal,float RightWheellocal);
 

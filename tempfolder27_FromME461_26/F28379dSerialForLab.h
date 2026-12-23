@@ -39,6 +39,8 @@ extern serialSCIB_t SerialB;
 extern serialSCIC_t SerialC;
 extern serialSCID_t SerialD;
 
+void PostSWI2(void);
+
 uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud);
 void uninit_serialSCIA(serialSCIA_t *s);
 uint16_t serial_sendSCIA(serialSCIA_t *s, char *data, uint16_t len);

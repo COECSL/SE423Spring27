@@ -15,7 +15,7 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerial.h>
+#include <F28379dSerialForLab.h>
 #include <F2837xD_sci.h>
 #include "F2837xD_SWPrioritizedIsrLevels.h"
 
@@ -89,6 +89,9 @@ int16_t newAstarPath = 0;
 float ladar161distance = 0;
 float ladar199distance = 0;
 
+void PostSWI2(void) {
+    PieCtrlRegs.PIEIFR12.bit.INTx10 = 1; // Manually cause the interrupt for the SWI2
+}
 
 // for SerialA
 uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud)

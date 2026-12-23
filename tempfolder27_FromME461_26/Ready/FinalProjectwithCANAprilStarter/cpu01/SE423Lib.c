@@ -741,9 +741,6 @@ void InitSE423DefaultGPIO(void) {
 void PostSWI1(void) {
     PieCtrlRegs.PIEIFR12.bit.INTx9 = 1; // Manually cause the interrupt for the SWI1
 }
-void PostSWI2(void) {
-    PieCtrlRegs.PIEIFR12.bit.INTx10 = 1; // Manually cause the interrupt for the SWI2
-}
 void PostSWI3(void) {
     PieCtrlRegs.PIEIFR12.bit.INTx11 = 1; // Manually cause the interrupt for the SWI3
 }

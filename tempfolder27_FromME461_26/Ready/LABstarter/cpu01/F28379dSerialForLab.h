@@ -2,6 +2,8 @@
 #define F28379DSERIAL_H_
 #include <buffer.h>
 
+
+
 #define PLL_IMULT           0x28        //40
 #define OSCCLK_KHZ          10000L  //10 MHz
 #define SYSCLKOUT_KHZ   (OSCCLK_KHZ*PLL_IMULT/((ClkCfgRegs.SYSCLKDIVSEL.bit.PLLSYSCLKDIV == 0) ? 1 : (ClkCfgRegs.SYSCLKDIVSEL.bit.PLLSYSCLKDIV*2)))
@@ -37,10 +39,16 @@ extern serialSCIB_t SerialB;
 extern serialSCIC_t SerialC;
 extern serialSCID_t SerialD;
 
+void PostSWI2(void);
+
 uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud);
 void uninit_serialSCIA(serialSCIA_t *s);
 uint16_t serial_sendSCIA(serialSCIA_t *s, char *data, uint16_t len);
 uint16_t serial_printf(serialSCIA_t *s, char *fmt, ...);
+
+// For Text LCD
+void UART_printfLine(unsigned char line, char *format, ...);
+void UART_vprintfLine(unsigned char line, char *format, va_list ap);
 
 uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud);
 void uninit_serialSCIB(serialSCIB_t *s);
@@ -62,6 +70,12 @@ __interrupt void RXAINT_recv_ready(void);
 __interrupt void RXBINT_recv_ready(void);
 __interrupt void RXCINT_recv_ready(void);
 __interrupt void RXDINT_recv_ready(void);
+
+#define CAMNUM_FROM_FLOATS 9
+typedef union CAMRecFloats_s {
+    uint16_t rawData[CAMNUM_FROM_FLOATS*2];
+    float floatData[CAMNUM_FROM_FLOATS];
+} CAMRecFloats_t;
 
 #define PYNUM_TOFROM_FLOATS 8
 typedef union PYRecFloats_s {
