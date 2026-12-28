@@ -14,7 +14,8 @@
 #include "F28x_Project.h"
 #include "driverlib.h"
 #include "device.h"
-#include "F28379dSerial.h"
+#include "F2837xD_SWPrioritizedIsrLevels.h"
+#include "F28379dSerialForLab.h"
 #include "song.h"
 #include "dsp.h"
 #include "fpu32/fpu_rfft.h"
@@ -280,10 +281,7 @@ void main(void)
     CpuTimer1Regs.TCR.all = 0x4000;
     CpuTimer2Regs.TCR.all = 0x4000;
 
-    init_serialSCIA(&SerialA,115200);
     init_serialSCIB(&SerialB,19200);
-//    init_serialSCIC(&SerialC,115200);
-//    init_serialSCID(&SerialD,115200);
 
 
 //!!!!!!!!!!!!!!!!!!!!!! DMAFFT Copy this block of code after your init_serial functions
@@ -407,6 +405,10 @@ void main(void)
     }
 //!!!!!!!!!!!!!!!!!!!!!!  End of Block
 
+    init_serialSCIA(&SerialA,115200);	
+    init_serialSCIC(&SerialC,115200);
+    init_serialSCID(&SerialD,115200);
+
     // Enable global Interrupts and higher priority real-time debug events
     EINT;  // Enable Global interrupt INTM
     ERTM;  // Enable Global realtime interrupt DBGM
@@ -473,13 +475,14 @@ void main(void)
 
 // SWI_isr,  Using this interrupt as a Software started interrupt
 __interrupt void SWI_isr(void) {
-
-    // These three lines of code allow SWI_isr, to be interrupted by other interrupt functions
-	// making it lower priority than all other Hardware interrupts.  
-	PieCtrlRegs.PIEACK.all = PIEACK_GROUP12;
-    asm("       NOP");                    // Wait one cycle
-    EINT;                                 // Clear INTM to enable interrupts
-	
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER12.all;
+    IER |= M_INT12;
+    IER    &= MINT12;                          // Set "global" priority
+    PieCtrlRegs.PIEIER12.all &= MG12_9;  // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;    // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;    
 	
 	
     // Insert SWI ISR Code here.......
@@ -487,14 +490,27 @@ __interrupt void SWI_isr(void) {
 	
     numSWIcalls++;
     
+    //
+    // Restore registers saved:
+    //
     DINT;
-
+    PieCtrlRegs.PIEIER12.all = TempPIEIER;
 }
 
 // cpu_timer0_isr - CPU Timer0 ISR
 __interrupt void cpu_timer0_isr(void)
 {
-    numTimer0calls++;
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER1.all;
+    IER |= M_INT1;
+    IER    &= MINT1;                         // Set "global" priority
+    PieCtrlRegs.PIEIER1.all &= MG1_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+	
+	
+	numTimer0calls++;
 
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
@@ -508,43 +524,49 @@ __interrupt void cpu_timer0_isr(void)
 
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+	DINT;
+    PieCtrlRegs.PIEIER1.all = TempPIEIER;
 }
 
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void)
 {
-		
+    IER &= MINT13; // Set "global" priority
+    EINT;
+	
     numTimer1calls++;
 }
 
 // cpu_timer2_isr CPU Timer2 ISR
 __interrupt void cpu_timer2_isr(void)
 {
-	// Blink LaunchPad Blue LED
+    IER &= MINT14; // Set "global" priority
+    EINT;
+	
+    // Blink LaunchPad Blue LED
     GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
 
     numTimer2calls++;
 	
-	if ((numTimer2calls % 10) == 0) {
-		UARTPrint = 1;
-	}
+	//if ((numTimer2calls % 10) == 0) {
+	//	UARTPrint = 1;
+	//}
 }
 
 //!!!!!!!!!!!!!!!!!!!!!!  Copy these two function to the end of your C file
 __interrupt void DMA_ISR(void)                    // PIE7.1 @ 0x000DA0  DMA channel 1 interrupt
 {
-    #warn If Using this FFT code in the final project please talk to Dan Block about setting the interrupts correctly with commented code below
-	// Set interrupt priority:
-    //volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER7.all;
-    //IER |= M_INT7;
-    //IER    &= MINT7;                         // Set "global" priority
-    //PieCtrlRegs.PIEIER7.all &= MG7_1;   // Set "group"  priority
-    //PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
-    //__asm("  NOP");
-    //EINT;
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER7.all;
+    IER |= M_INT7;
+    IER    &= MINT7;                         // Set "global" priority
+    PieCtrlRegs.PIEIER7.all &= MG7_1;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
 	
 	
-	PieCtrlRegs.PIEACK.all = PIEACK_GROUP7;         // Must acknowledge the PIE group
+    PieCtrlRegs.PIEACK.all = PIEACK_GROUP7;         // Must acknowledge the PIE group
 
     //--- Process the ADC data
     if(iPingPong == 0)  // Ping buffer filling, process Pong bugger
@@ -573,12 +595,12 @@ __interrupt void DMA_ISR(void)                    // PIE7.1 @ 0x000DA0  DMA chan
 
     DMAcount += 1;
 	
-	
-	//
+
+    //
     // SW Priorities Restore registers saved:
     //
-    //DINT;
-    //PieCtrlRegs.PIEIER7.all = TempPIEIER;
+    DINT;
+    PieCtrlRegs.PIEIER7.all = TempPIEIER;
 
 }
 
@@ -659,3 +681,4 @@ void InitDma(void)
 
 } // end InitDma()
 //!!!!!!!!!!!!!!!!!!!!!!  End of Block
+
