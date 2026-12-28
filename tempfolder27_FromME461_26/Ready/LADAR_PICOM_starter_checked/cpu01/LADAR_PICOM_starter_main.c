@@ -15,7 +15,7 @@
 #include "F2837xD_SWPrioritizedIsrLevels.h"
 #include "driverlib.h"
 #include "device.h"
-#include "F28379dSerial.h"
+#include "F28379dSerialForLab.h"
 #include "song.h"
 #include "dsp.h"
 #include "fpu32/fpu_rfft.h"
@@ -70,11 +70,24 @@ extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
 extern uint16_t NewPYData;
 
-uint16_t LADARi = 0;
 pose ROBOTps = {0,0,0}; //robot position
 pose LADARps = {3.5/12.0,0,1};  // 3.5/12 for front mounting, theta is not used in this current code
+float LADARxoffset = 0;
+float LADARyoffset = 0;
+float printPY1 = 0;
+float printPY2 = 0;
 float printLinux1 = 0;
 float printLinux2 = 0;
+
+uint16_t LADARi = 0;
+char G_command[] = "G04472503\n"; //command for getting distance -120 to 120 degree
+uint16_t G_len = 11; //length of command
+xy ladar_pts[228]; //xy data
+float LADARrightfront = 0;
+float LADARfront = 0;
+float LADARtemp_x = 0;
+float LADARtemp_y = 0;
+extern datapts ladar_data[228];
 
 void main(void)
 {
@@ -264,10 +277,8 @@ void main(void)
 
     DELAY_US(1000000);  // Delay 1 second giving LADAR Time to power on after system power on
 
-    init_serialSCIA(&SerialA,115200);
     init_serialSCIB(&SerialB,19200);
     init_serialSCIC(&SerialC,19200);
-    init_serialSCID(&SerialD,2083332);
 
     for (LADARi = 0; LADARi < 228; LADARi++) {
         ladar_data[LADARi].angle = ((3*LADARi+44)*0.3515625-135)*0.01745329; //0.017453292519943 is pi/180, multiplication is faster; 0.3515625 is 360/1024
@@ -291,6 +302,8 @@ void main(void)
     PieCtrlRegs.PIEIER12.bit.INTx10 = 1; //SWI2
     PieCtrlRegs.PIEIER12.bit.INTx11 = 1; //SWI3  Lowest priority
 
+    init_serialSCIA(&SerialA,115200);
+    init_serialSCID(&SerialD,2083332);
     // Enable global Interrupts and higher priority real-time debug events
     EINT;  // Enable Global interrupt INTM
     ERTM;  // Enable Global realtime interrupt DBGM
@@ -324,6 +337,15 @@ void main(void)
 // cpu_timer0_isr - CPU Timer0 ISR
 __interrupt void cpu_timer0_isr(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER1.all;
+    IER |= M_INT1;
+    IER    &= MINT1;                         // Set "global" priority
+    PieCtrlRegs.PIEIER1.all &= MG1_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+
     numTimer0calls++;
 
     if ((numTimer0calls%5) == 0) {
@@ -334,11 +356,15 @@ __interrupt void cpu_timer0_isr(void)
 
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+    DINT;
+    PieCtrlRegs.PIEIER1.all = TempPIEIER;
 }
 
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void)
 {
+	IER &= MINT13; // Set "global" priority
+	EINT;
 		
 	serial_sendSCIC(&SerialC, G_command, G_len);    
 	numTimer1calls++;
@@ -347,10 +373,12 @@ __interrupt void cpu_timer1_isr(void)
 // cpu_timer2_isr CPU Timer2 ISR
 __interrupt void cpu_timer2_isr(void)
 {
-	// Blink LaunchPad Blue LED
+    IER &= MINT14; // Set "global" priority
+    EINT;
+
+    // Blink LaunchPad Blue LED
     GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
 
-    PieCtrlRegs.PIEIFR12.bit.INTx9 = 1; // Manually cause the interrupt for the SWI1
     numTimer2calls++;
 
     if ((numTimer2calls % 100) == 0) {

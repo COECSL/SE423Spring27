@@ -15,8 +15,9 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerial.h>
+#include <F28379dSerialForLab.h>
 #include <F2837xD_sci.h>
+#include "F2837xD_SWPrioritizedIsrLevels.h"
 
 serialSCIA_t SerialA;
 serialSCIB_t SerialB; 
@@ -32,6 +33,33 @@ uint32_t numRXB = 0;
 uint32_t numRXC = 0;
 uint32_t numRXD = 0;
 
+char buf[477]; //store all the data
+uint16_t dis_index = 0;
+uint16_t G_count = 0; //number of thing received after 'G'
+uint16_t LF_count = 0; //number of consecutive line feed
+uint16_t buf_index = 0; //for debug
+uint16_t get_dis_first;//if it is the first part of the two parts data
+uint16_t print_dis_index=0;
+uint32_t numRCXerrors = 0;
+int16_t tempscid = 0;
+int16_t distance = 0;
+float checkdist = 0;
+
+uint16_t COMA_state = 0;
+uint16_t COMALSB = 0;
+uint16_t received_CAM_countThreshold1 = 0;
+uint16_t NewCAMDataThreshold1 = 0;  // Flag new data
+CAMRecFloats_t DataFromCameraThreshold1;
+float fromCAMvaluesThreshold1[CAMNUM_FROM_FLOATS];
+uint16_t received_CAM_countThreshold2 = 0;
+uint16_t NewCAMDataThreshold2 = 0;  // Flag new data
+CAMRecFloats_t DataFromCameraThreshold2;
+float fromCAMvaluesThreshold2[CAMNUM_FROM_FLOATS];
+
+uint16_t received_CAM_countAprilTag1 = 0;
+uint16_t NewCAMDataAprilTag1 = 0;  // Flag new data
+CAMRecFloats_t DataFromCameraAprilTag1;
+float fromCAMvaluesAprilTag1[CAMNUM_FROM_FLOATS];
 
 uint16_t tempLSB = 0;
 PYRecFloats_t DataFromPython;
@@ -46,27 +74,10 @@ uint16_t received_CMD_count = 0;
 uint16_t newLinuxCommands = 0;
 float LinuxCommands[CMDNUM_FROM_FLOATS];
 uint16_t com_state = 0;//the state of receive from pi (SCID)
-
-// LADAR Variables
-uint16_t change_baud_rate = 0;
-uint16_t read_ladar_state = 0; //states for ladar reading, initialized as wait for S command
-char G_command[] = "G04472503\n"; //command for getting distance -120 to 120 degree
-uint16_t G_len = 11; //length of command
-datapts ladar_data[228]; //distance data from LADAR
-xy ladar_pts[228]; //xy data
-float LADARrightfront = 0;
-float LADARfront = 0;
 uint16_t LADARpingpong = 0;
-float LADARtemp_x = 0;
-float LADARtemp_y = 0;
-//end of LADAR variables
+uint16_t read_ladar_state = 0; //states for ladar reading, initialized as wait for S command
+datapts ladar_data[228]; //distance data from ladar
 
-extern pose ROBOTps; //robot position
-extern pose LADARps;
-float LADARxoffset = 0;
-float LADARyoffset = 0;
-
-// Optitrack Variables Have these in the code just in case someone is using this starter code and the optitrack system is on
 uint16_t new_optitrack = 0;
 float Optitrackdata[OPTITRACKDATASIZE];  // x, y, heading, trackableID, framecount
 uint16_t received_opti_count = 0;//the count for receiving optitrack data
@@ -75,18 +86,12 @@ optiData_t optirx;
 char path_received[81];
 int16_t received_path_count = 0;
 int16_t newAstarPath = 0;
+float ladar161distance = 0;
+float ladar199distance = 0;
 
-char buf[477]; //store all the data
-uint16_t dis_index = 0;
-uint16_t G_count = 0; //number of thing received after 'G'
-uint16_t LF_count = 0; //number of consecutive line feed
-uint16_t buf_index = 0; //for debug
-uint16_t get_dis_first;//if it is the first part of the two parts data
-uint16_t print_dis_index=0;
-uint32_t numRCXerrors = 0;
-int16_t tempscid;
-int16_t distance;
-float checkdist = 0;
+void PostSWI2(void) {
+    PieCtrlRegs.PIEIFR12.bit.INTx10 = 1; // Manually cause the interrupt for the SWI2
+}
 
 // for SerialA
 uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud)
@@ -97,7 +102,7 @@ uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud)
     if (s == &SerialA) {
         sci = &SciaRegs;
         s->sci = sci;
-        
+
         init_bufferSCIA(&s->TX);
 
         GPIO_SetupPinMux(43, GPIO_MUX_CPU1, 0);
@@ -216,7 +221,7 @@ uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud)
     if (s == &SerialB) {
         sci = &ScibRegs;
         s->sci = sci;
-        
+
         init_bufferSCIB(&s->TX);
 
         GPIO_SetupPinMux(15, GPIO_MUX_CPU1, 0);
@@ -279,7 +284,7 @@ uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud)
         IER |= (M_INT9);
         PieCtrlRegs.PIEACK.all = (PIEACK_GROUP9);
         GPIO_SetupPinMux(15, GPIO_MUX_CPU1, 2);
-        GPIO_SetupPinOptions(14, GPIO_INPUT, GPIO_PULLUP);
+        GPIO_SetupPinOptions(15, GPIO_INPUT, GPIO_PULLUP);
         GPIO_SetupPinMux(14, GPIO_MUX_CPU1, 2);
         GPIO_SetupPinOptions(14, GPIO_OUTPUT, GPIO_PUSHPULL);
 
@@ -337,7 +342,7 @@ uint16_t init_serialSCIC(serialSCIC_t *s, uint32_t baud)
     if (s == &SerialC) {
         sci = &ScicRegs;
         s->sci = sci;
-        
+
         init_bufferSCIC(&s->TX);
         GPIO_SetupPinMux(139, GPIO_MUX_CPU1, 0);
         GPIO_SetupPinOptions(139, GPIO_INPUT, GPIO_PULLUP);
@@ -455,7 +460,7 @@ uint16_t init_serialSCID(serialSCID_t *s, uint32_t baud)
     if (s == &SerialD) {
         sci = &ScidRegs;
         s->sci = sci;
-        
+
         init_bufferSCID(&s->TX);
         GPIO_SetupPinMux(105, GPIO_MUX_CPU1, 0);
         GPIO_SetupPinOptions(105, GPIO_INPUT, GPIO_PULLUP);
@@ -577,7 +582,15 @@ uint16_t serial_sendSCID(serialSCID_t *s, char *data, uint16_t len)
 #pragma CODE_SECTION(TXAINT_data_sent, ".TI.ramfunc");
 #endif
 __interrupt void TXAINT_data_sent(void)
-{
+{    
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_2;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCIA_1(&SerialA.TX,0,&data) == 0) {
         while ( (buf_readSCIA_1(&SerialA.TX,0,&data) == 0)
@@ -590,6 +603,8 @@ __interrupt void TXAINT_data_sent(void)
     }
     SerialA.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -598,7 +613,15 @@ __interrupt void TXAINT_data_sent(void)
 #pragma CODE_SECTION(TXBINT_data_sent, ".TI.ramfunc");
 #endif
 __interrupt void TXBINT_data_sent(void)
-{
+{    
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_4;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCIB_1(&SerialB.TX,0,&data) == 0) {
         while ( (buf_readSCIB_1(&SerialB.TX,0,&data) == 0)
@@ -611,6 +634,8 @@ __interrupt void TXBINT_data_sent(void)
     }
     SerialB.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -620,6 +645,15 @@ __interrupt void TXBINT_data_sent(void)
 #endif
 __interrupt void TXCINT_data_sent(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_6;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+
     char data;
     if (buf_readSCIC_1(&SerialC.TX,0,&data) == 0) {
         while ( (buf_readSCIC_1(&SerialC.TX,0,&data) == 0)
@@ -632,6 +666,8 @@ __interrupt void TXCINT_data_sent(void)
     }
     SerialC.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 //for serialD
@@ -640,6 +676,14 @@ __interrupt void TXCINT_data_sent(void)
 #endif
 __interrupt void TXDINT_data_sent(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_8;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCID_1(&SerialD.TX,0,&data) == 0) {
         while ( (buf_readSCID_1(&SerialD.TX,0,&data) == 0)
@@ -652,6 +696,8 @@ __interrupt void TXDINT_data_sent(void)
     }
     SerialD.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 //for SerialA
@@ -660,6 +706,14 @@ __interrupt void TXDINT_data_sent(void)
 #endif
 __interrupt void RXAINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                          // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_1;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     RXAdata = SciaRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -670,13 +724,101 @@ __interrupt void RXAINT_recv_ready(void)
         SciaRegs.SCIFFRX.bit.RXFIFORESET = 1;
     } else {
         RXAdata = RXAdata & 0x00FF;
-        // Do something with recieved character
+        if (COMA_state == 0) {
+
+            if (RXAdata == '*') {
+                COMA_state = 1; //for receiving path
+            } else {
+                COMA_state = 0;
+            }
+        } else if (COMA_state == 1) {
+
+            if (RXAdata == '*') {
+                COMA_state = 10; // into the read mode
+                received_CAM_countThreshold1 = 0;
+            } else if (RXAdata == '!') {
+                COMA_state = 20; // into the read mode
+                received_CAM_countThreshold2 = 0;
+            } else if (RXAdata == '$') {
+                COMA_state = 30; // into the read mode
+                received_CAM_countAprilTag1 = 0;
+            }
+            else {
+                COMA_state = 0;
+            }
+        } else if (COMA_state == 10) {
+
+            if ((received_CAM_countThreshold1 % 2) == 0) {
+                COMALSB = RXAdata;
+            } else {
+                DataFromCameraThreshold1.rawData[received_CAM_countThreshold1/2] = (RXAdata << 8) | COMALSB;
+            }
+            received_CAM_countThreshold1++;
+            if (received_CAM_countThreshold1 >= 4*CAMNUM_FROM_FLOATS) {
+                received_CAM_countThreshold1 = 0;
+                COMA_state = 0;
+                fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0];
+                fromCAMvaluesThreshold1[1] = DataFromCameraThreshold1.floatData[1];
+                fromCAMvaluesThreshold1[2] = DataFromCameraThreshold1.floatData[2];
+                fromCAMvaluesThreshold1[3] = DataFromCameraThreshold1.floatData[3];
+                fromCAMvaluesThreshold1[4] = DataFromCameraThreshold1.floatData[4];
+                fromCAMvaluesThreshold1[5] = DataFromCameraThreshold1.floatData[5];
+                fromCAMvaluesThreshold1[6] = DataFromCameraThreshold1.floatData[6];
+                fromCAMvaluesThreshold1[7] = DataFromCameraThreshold1.floatData[7];
+                fromCAMvaluesThreshold1[8] = DataFromCameraThreshold1.floatData[8];
+                NewCAMDataThreshold1 = 1;  // Flag new data
+            }
+        } else if (COMA_state == 20) {
+            if ((received_CAM_countThreshold2 % 2) == 0) {
+                COMALSB = RXAdata;
+            } else {
+                DataFromCameraThreshold2.rawData[received_CAM_countThreshold2/2] = (RXAdata << 8) | COMALSB;
+            }
+            received_CAM_countThreshold2++;
+            if (received_CAM_countThreshold2 >= 4*CAMNUM_FROM_FLOATS) {
+                received_CAM_countThreshold2 = 0;
+                COMA_state = 0;
+                fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0];
+                fromCAMvaluesThreshold2[1] = DataFromCameraThreshold2.floatData[1];
+                fromCAMvaluesThreshold2[2] = DataFromCameraThreshold2.floatData[2];
+                fromCAMvaluesThreshold2[3] = DataFromCameraThreshold2.floatData[3];
+                fromCAMvaluesThreshold2[4] = DataFromCameraThreshold2.floatData[4];
+                fromCAMvaluesThreshold2[5] = DataFromCameraThreshold2.floatData[5];
+                fromCAMvaluesThreshold2[6] = DataFromCameraThreshold2.floatData[6];
+                fromCAMvaluesThreshold2[7] = DataFromCameraThreshold2.floatData[7];
+                fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
+                NewCAMDataThreshold2 = 1;  // Flag new data
+            }
+        } else if (COMA_state == 30) {
+            if ((received_CAM_countAprilTag1 % 2) == 0) {
+                COMALSB = RXAdata;
+            } else {
+                DataFromCameraAprilTag1.rawData[received_CAM_countAprilTag1/2] = (RXAdata << 8) | COMALSB;
+            }
+            received_CAM_countAprilTag1++;
+            if (received_CAM_countAprilTag1 >= 4*CAMNUM_FROM_FLOATS) {
+                received_CAM_countAprilTag1 = 0;
+                COMA_state = 0;
+                fromCAMvaluesAprilTag1[0] = DataFromCameraAprilTag1.floatData[0];
+                fromCAMvaluesAprilTag1[1] = DataFromCameraAprilTag1.floatData[1];
+                fromCAMvaluesAprilTag1[2] = DataFromCameraAprilTag1.floatData[2];
+                fromCAMvaluesAprilTag1[3] = DataFromCameraAprilTag1.floatData[3];
+                fromCAMvaluesAprilTag1[4] = DataFromCameraAprilTag1.floatData[4];
+                fromCAMvaluesAprilTag1[5] = DataFromCameraAprilTag1.floatData[5];
+                fromCAMvaluesAprilTag1[6] = DataFromCameraAprilTag1.floatData[6];
+                fromCAMvaluesAprilTag1[7] = DataFromCameraAprilTag1.floatData[7];
+                fromCAMvaluesAprilTag1[8] = DataFromCameraAprilTag1.floatData[8];
+                NewCAMDataAprilTag1 = 1;  // Flag new data
+            }
+        }
+
         numRXA ++;
     }
 
     SciaRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
-
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 //for SerialB
@@ -685,6 +827,14 @@ __interrupt void RXAINT_recv_ready(void)
 #endif
 __interrupt void RXBINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_3;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     RXBdata = ScibRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -701,7 +851,8 @@ __interrupt void RXBINT_recv_ready(void)
 
     ScibRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
-
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -711,6 +862,15 @@ __interrupt void RXBINT_recv_ready(void)
 #endif
 __interrupt void RXCINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_5;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+    
     RXCdata = ScicRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -758,20 +918,45 @@ __interrupt void RXCINT_recv_ready(void)
                     if (LADARpingpong == 0) {
                         //ladar_data[dis_index%228].distance_ping = distance*0.00328084; // fill in the distance_ping array
                         checkdist = distance*0.00328084;
-                        if ((checkdist > 0.0) && (checkdist < 20.0)) {
+                        if ((checkdist > 0.25) && (checkdist < 20.0)) {
                             ladar_data[dis_index].distance_ping = checkdist; // fill in the distance_ping array
+                            if (dis_index == 161) {
+                                ladar161distance = checkdist;
+                            }
+                            if (dis_index == 199) {
+                                ladar199distance = checkdist;
+                            }
+
                         } else {
                             numRCXerrors++;
                             ladar_data[dis_index].distance_ping = ladar_data[dis_index].distance_pong;
+                            if (dis_index == 161) {
+                                ladar161distance = ladar_data[dis_index].distance_pong;
+                            }
+                            if (dis_index == 199) {
+                                ladar199distance = ladar_data[dis_index].distance_pong;
+                            }
                         }
                     } else if (LADARpingpong == 1) {
                         //ladar_data[dis_index%228].distance_pong = distance*0.00328084; // fill in the distance_pong array
                         checkdist = distance*0.00328084;
-                        if ((checkdist >= 0.0) && (checkdist < 20.0)) {
+                        if ((checkdist >= 0.25) && (checkdist < 20.0)) {
                             ladar_data[dis_index].distance_pong = checkdist; // fill in the distance_ping array
+                            if (dis_index == 161) {
+                                ladar161distance = checkdist;
+                            }
+                            if (dis_index == 199) {
+                                ladar199distance = checkdist;
+                            }
                         } else {
                             numRCXerrors++;
                             ladar_data[dis_index].distance_pong = ladar_data[dis_index].distance_ping;
+                            if (dis_index == 161) {
+                                ladar161distance = ladar_data[dis_index].distance_ping;
+                            }
+                            if (dis_index == 199) {
+                                ladar199distance = ladar_data[dis_index].distance_ping;
+                            }
                         }
                     }
                     dis_index += 1;
@@ -781,11 +966,11 @@ __interrupt void RXCINT_recv_ready(void)
             if (LF_count == 2) { //two consecutive line feed means the end of the current data stream
                 read_ladar_state = 0;
                 print_dis_index = dis_index;
-                PieCtrlRegs.PIEIFR12.bit.INTx10 = 1; // Manually cause the interrupt for the SWI2
+                PostSWI2(); // Manually cause the interrupt for the SWI2
                 LADARpingpong = 1-LADARpingpong;
             }
         } else {
-		read_ladar_state = 0;	
+		read_ladar_state = 0;
 	}
         buf[buf_index % 477] = RXCdata;//fill in the buf array, debug purpose
         buf_index++;
@@ -795,8 +980,9 @@ __interrupt void RXCINT_recv_ready(void)
 
     ScicRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
-
 
 
 //for SerialD
@@ -805,6 +991,14 @@ __interrupt void RXCINT_recv_ready(void)
 #endif
 __interrupt void RXDINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     uint16_t i = 0;//for loop
     RXDdata = ScidRegs.SCIRXBUF.all;
 
@@ -818,7 +1012,7 @@ __interrupt void RXDINT_recv_ready(void)
         RXDdata = RXDdata & 0x00FF;
         if (com_state == 0) {
             if (RXDdata == '*') {
-                com_state = 1; 
+                com_state = 1; //for receiving path
             } else if (RXDdata == 'O') {
                 com_state = 2; //for receiving optitrack data
             } else {
@@ -826,7 +1020,7 @@ __interrupt void RXDINT_recv_ready(void)
             }
         } else if (com_state == 1) {
             if (RXDdata == '*') {
-                com_state = 10; 
+                com_state = 10; // into the read mode
                 received_path_count = 0;
                 newAstarPath = 0;
             } else if (RXDdata == '$') {
@@ -940,6 +1134,8 @@ __interrupt void RXDINT_recv_ready(void)
     numRXD ++;
     ScidRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 
@@ -957,35 +1153,36 @@ uint16_t serial_printf(serialSCIA_t *s, char *fmt, ...)
     return serial_sendSCIA(s,serial_printf_bufSCIA,strlen(serial_printf_bufSCIA));
 }
 
-//For Text LCD
-char UART_printf_buffer[BUF_SIZESCIB];
+//For Text LCD  SCIB only
+char UART_printf_bufferSCIB[BUF_SIZESCIB];
 void UART_vprintfLine(unsigned char line, char *format, va_list ap)
 {
-   char sendmsg[24];
+    char sendmsg[24];
 
-   int i;
+    int i;
 
-   vsprintf(UART_printf_buffer,format,ap);
+    vsprintf(UART_printf_bufferSCIB,format,ap);
 
-   // Add header information and pad end of transfer with spaces to clear display
-   sendmsg[0] = 0xFE;
-   sendmsg[1] = 'G';
-   sendmsg[2] = 1;
-   sendmsg[3] = line;
-   for (i=4;i<24;i++) {
-       if (i >= strlen(UART_printf_buffer)+4) {
-           sendmsg[i] = ' ';
-       } else {
-           sendmsg[i] = UART_printf_buffer[i-4];
-       }
-   }
-   serial_sendSCIB(&SerialB,sendmsg,24);
+    // Add header information and pad end of transfer with spaces to clear display
+    sendmsg[0] = 0xFE;
+    sendmsg[1] = 'G';
+    sendmsg[2] = 1;
+    sendmsg[3] = line;
+    for (i=4;i<24;i++) {
+        if (i >= strlen(UART_printf_bufferSCIB)+4) {
+            sendmsg[i] = ' ';
+        } else {
+            sendmsg[i] = UART_printf_bufferSCIB[i-4];
+        }
+    }
+    serial_sendSCIB(&SerialB,sendmsg,24);
 }
 
 void UART_printfLine(unsigned char line, char *format, ...)
 {
-   va_list ap;
-   va_start(ap, format);
-   UART_vprintfLine(line,format,ap);
+    va_list ap;
+    va_start(ap, format);
+    UART_vprintfLine(line,format,ap);
 }
+
 
