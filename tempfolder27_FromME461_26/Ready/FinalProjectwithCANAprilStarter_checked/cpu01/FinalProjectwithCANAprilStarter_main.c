@@ -15,7 +15,7 @@
 #include "F2837xD_SWPrioritizedIsrLevels.h"
 #include "driverlib.h"
 #include "device.h"
-#include "F28379dSerial.h"
+#include "F28379dSerialForLab.h"
 #include "song.h"
 #include "dsp.h"
 #include "fpu32/fpu_rfft.h"
@@ -77,7 +77,7 @@ extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
 extern uint16_t NewPYData;
 extern float fromPYvalues[PYNUM_TOFROM_FLOATS];
-extern PYSendFloats_t DataToLabView;
+extern PYSendFloats_t DataToPython;
 extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t LADARpingpong;
 extern uint16_t NewCAMDataThreshold1;  // Flag new data
@@ -1059,21 +1059,21 @@ __interrupt void SWI1_HighestPriority(void)     // EMIF_ERROR
         RightWheel_1 = RightWheel;
 
         if((timecount%250) == 0) {
-            DataToLabView.floatData[0] = ROBOTps.x;
-            DataToLabView.floatData[1] = ROBOTps.y;
-            DataToLabView.floatData[2] = ROBOTps.theta;
-            DataToLabView.floatData[3] = (float)timecount;
-            DataToLabView.floatData[4] = 0.5*(LeftVel + RightVel);
-            DataToLabView.floatData[5] = (float)RobotState;
-            DataToLabView.floatData[6] = (float)statePos;
-            DataToLabView.floatData[7] = LADARfront;
+            DataToPython.floatData[0] = ROBOTps.x;
+            DataToPython.floatData[1] = ROBOTps.y;
+            DataToPython.floatData[2] = ROBOTps.theta;
+            DataToPython.floatData[3] = (float)timecount;
+            DataToPython.floatData[4] = 0.5*(LeftVel + RightVel);
+            DataToPython.floatData[5] = (float)RobotState;
+            DataToPython.floatData[6] = (float)statePos;
+            DataToPython.floatData[7] = LADARfront;
             PYsenddata[0] = '*';  // header for PYdata
             PYsenddata[1] = '$';
             for (i=0;i<PYNUM_TOFROM_FLOATS*4;i++) {
                 if (i%2==0) {
-                    PYsenddata[i+2] = DataToLabView.rawData[i/2] & 0xFF;
+                    PYsenddata[i+2] = DataToPython.rawData[i/2] & 0xFF;
                 } else {
-                    PYsenddata[i+2] = (DataToLabView.rawData[i/2]>>8) & 0xFF;
+                    PYsenddata[i+2] = (DataToPython.rawData[i/2]>>8) & 0xFF;
                 }
             }
             serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);

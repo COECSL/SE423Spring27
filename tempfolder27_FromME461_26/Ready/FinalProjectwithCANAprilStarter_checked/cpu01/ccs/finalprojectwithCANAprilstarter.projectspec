@@ -37,8 +37,8 @@
     <file action="copy" path="../../../../../../../driverlib/f2837xd/driverlib/" targetDirectory="device" excludeFromBuild="True" />
     <file action="copy" path="../FinalProjectwithCANAprilStarter_main.c" targetDirectory="" />
     <file action="copy" path="../buffer.h" targetDirectory="" />	
-    <file action="copy" path="../F28379dSerial.h" targetDirectory="" />
-    <file action="copy" path="../F28379dSerial.c" targetDirectory="" />
+    <file action="copy" path="../F28379dSerialForLab.h" targetDirectory="" />
+    <file action="copy" path="../F28379dSerialForLab.c" targetDirectory="" />
 	<file action="copy" path="../MatrixMath.h" targetDirectory="" />
     <file action="copy" path="../MatrixMath.c" targetDirectory="" />
 	<file action="copy" path="../OptiTrack.h" targetDirectory="" />

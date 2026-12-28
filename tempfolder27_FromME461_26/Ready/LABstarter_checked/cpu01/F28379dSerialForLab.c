@@ -15,9 +15,8 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerial.h>
+#include <F28379dSerialForLab.h>
 #include <F2837xD_sci.h>
-#include "SE423Lib.h"
 #include "F2837xD_SWPrioritizedIsrLevels.h"
 
 serialSCIA_t SerialA;
@@ -63,8 +62,8 @@ CAMRecFloats_t DataFromCameraAprilTag1;
 float fromCAMvaluesAprilTag1[CAMNUM_FROM_FLOATS];
 
 uint16_t tempLSB = 0;
-PYRecFloats_t DataFromLabView;
-PYSendFloats_t DataToLabView;
+PYRecFloats_t DataFromPython;
+PYSendFloats_t DataToPython;
 uint16_t received_PY_count = 0;
 uint16_t NewPYData = 0;
 char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
@@ -90,6 +89,9 @@ int16_t newAstarPath = 0;
 float ladar161distance = 0;
 float ladar199distance = 0;
 
+void PostSWI2(void) {
+    PieCtrlRegs.PIEIFR12.bit.INTx10 = 1; // Manually cause the interrupt for the SWI2
+}
 
 // for SerialA
 uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud)
@@ -967,7 +969,9 @@ __interrupt void RXCINT_recv_ready(void)
                 PostSWI2(); // Manually cause the interrupt for the SWI2
                 LADARpingpong = 1-LADARpingpong;
             }
-        }
+        } else {
+		read_ladar_state = 0;
+	}
         buf[buf_index % 477] = RXCdata;//fill in the buf array, debug purpose
         buf_index++;
         numRXC ++;
@@ -1082,20 +1086,20 @@ __interrupt void RXDINT_recv_ready(void)
             if ((received_PY_count % 2) == 0) {
                 tempLSB = RXDdata;
             } else {
-                DataFromLabView.rawData[received_PY_count/2] = (RXDdata << 8)|tempLSB;
+                DataFromPython.rawData[received_PY_count/2] = (RXDdata << 8)|tempLSB;
             }
             received_PY_count++;
             if (received_PY_count >= 4*PYNUM_TOFROM_FLOATS) {
                 received_PY_count = 0;
                 com_state = 0;
-                fromPYvalues[0] = DataFromLabView.floatData[0];
-                fromPYvalues[1] = DataFromLabView.floatData[1];
-                fromPYvalues[2] = DataFromLabView.floatData[2];
-                fromPYvalues[3] = DataFromLabView.floatData[3];
-                fromPYvalues[4] = DataFromLabView.floatData[4];
-                fromPYvalues[5] = DataFromLabView.floatData[5];
-                fromPYvalues[6] = DataFromLabView.floatData[6];
-                fromPYvalues[7] = DataFromLabView.floatData[7];
+                fromPYvalues[0] = DataFromPython.floatData[0];
+                fromPYvalues[1] = DataFromPython.floatData[1];
+                fromPYvalues[2] = DataFromPython.floatData[2];
+                fromPYvalues[3] = DataFromPython.floatData[3];
+                fromPYvalues[4] = DataFromPython.floatData[4];
+                fromPYvalues[5] = DataFromPython.floatData[5];
+                fromPYvalues[6] = DataFromPython.floatData[6];
+                fromPYvalues[7] = DataFromPython.floatData[7];
                 NewPYData = 1;  // Flag new data
             }
         } else if (com_state == 40) {
@@ -1123,6 +1127,8 @@ __interrupt void RXDINT_recv_ready(void)
                 newLinuxCommands = 1;  // Flag new data
 
             }
+        } else {
+            com_state = 0;
         }
     }
     numRXD ++;

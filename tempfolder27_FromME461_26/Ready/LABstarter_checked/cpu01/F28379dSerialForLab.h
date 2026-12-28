@@ -39,26 +39,28 @@ extern serialSCIB_t SerialB;
 extern serialSCIC_t SerialC;
 extern serialSCID_t SerialD;
 
-uint16_t init_serialSCIA(serialSCIA_t *s, Uint32 baud);
+void PostSWI2(void);
+
+uint16_t init_serialSCIA(serialSCIA_t *s, uint32_t baud);
 void uninit_serialSCIA(serialSCIA_t *s);
-uint16_t serial_sendSCIA(serialSCIA_t *s, char *data, Uint16 len);
+uint16_t serial_sendSCIA(serialSCIA_t *s, char *data, uint16_t len);
 uint16_t serial_printf(serialSCIA_t *s, char *fmt, ...);
 
 // For Text LCD
 void UART_printfLine(unsigned char line, char *format, ...);
 void UART_vprintfLine(unsigned char line, char *format, va_list ap);
 
-uint16_t init_serialSCIB(serialSCIB_t *s, Uint32 baud);
+uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud);
 void uninit_serialSCIB(serialSCIB_t *s);
-uint16_t serial_sendSCIB(serialSCIB_t *s, char *data, Uint16 len);
+uint16_t serial_sendSCIB(serialSCIB_t *s, char *data, uint16_t len);
 
-uint16_t init_serialSCIC(serialSCIC_t *s, Uint32 baud);
+uint16_t init_serialSCIC(serialSCIC_t *s, uint32_t baud);
 void uninit_serialSCIC(serialSCIC_t *s);
-uint16_t serial_sendSCIC(serialSCIC_t *s, char *data, Uint16 len);
+uint16_t serial_sendSCIC(serialSCIC_t *s, char *data, uint16_t len);
 
-uint16_t init_serialSCID(serialSCID_t *s, Uint32 baud);
+uint16_t init_serialSCID(serialSCID_t *s, uint32_t baud);
 void uninit_serialSCID(serialSCID_t *s);
-uint16_t serial_sendSCID(serialSCID_t *s, char *data, Uint16 len);
+uint16_t serial_sendSCID(serialSCID_t *s, char *data, uint16_t len);
 
 __interrupt void TXAINT_data_sent(void);
 __interrupt void TXBINT_data_sent(void);

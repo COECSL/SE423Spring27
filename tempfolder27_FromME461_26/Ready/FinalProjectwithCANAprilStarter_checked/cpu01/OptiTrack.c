@@ -6,7 +6,7 @@
 #include <limits.h>
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
-#include <F28379dSerial.h>
+#include <F28379dSerialForLab.h>
 #include "OptiTrack.h"
 #define PI          3.1415926535897932384626433832795
 
