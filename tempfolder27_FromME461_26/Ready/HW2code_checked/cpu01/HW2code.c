@@ -1,7 +1,7 @@
 //#############################################################################
-// FILE:   LABstarter_main.c
+// FILE:   HW2Code.c
 //
-// TITLE:  Lab Starter
+// TITLE:  Given HW2 Code
 //#############################################################################
 
 // Included Files
@@ -14,7 +14,8 @@
 #include "F28x_Project.h"
 #include "driverlib.h"
 #include "device.h"
-#include "F28379dSerial.h"
+#include "F2837xD_SWPrioritizedIsrLevels.h"
+#include "F28379dSerialHW2.h"
 #include "LEDPatterns.h"
 #include "song.h"
 #include "dsp.h"
@@ -142,10 +143,14 @@ void main(void)
     GPIO_SetupPinOptions(159, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPECLEAR.bit.GPIO159 = 1;
 
-	// LED16
+    // LED16
     GPIO_SetupPinMux(160, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(160, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPFCLEAR.bit.GPIO160 = 1;
+
+    GPIO_SetupPinMux(67, GPIO_MUX_CPU1, 0);
+    GPIO_SetupPinOptions(67, GPIO_OUTPUT, GPIO_PUSHPULL);
+    GpioDataRegs.GPCCLEAR.bit.GPIO67 = 1;
 
     //WIZNET Reset
     GPIO_SetupPinMux(0, GPIO_MUX_CPU1, 0);
@@ -176,7 +181,7 @@ void main(void)
     GPIO_SetupPinMux(9, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(9, GPIO_OUTPUT, GPIO_PUSHPULL);
     GpioDataRegs.GPASET.bit.GPIO9 = 1;
-	
+
     //MPU9250  CS  Chip Select
     GPIO_SetupPinMux(66, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(66, GPIO_OUTPUT, GPIO_PUSHPULL);
@@ -207,10 +212,11 @@ void main(void)
     GPIO_SetupPinMux(8, GPIO_MUX_CPU1, 0);
     GPIO_SetupPinOptions(8, GPIO_INPUT, GPIO_PULLUP);
 
-
     // Clear all interrupts and initialize PIE vector table:
     // Disable CPU interrupts
     DINT;
+
+
 
     // Initialize the PIE control registers to their default state.
     // The default state is all PIE interrupts disabled and flags
@@ -264,7 +270,10 @@ void main(void)
     CpuTimer1Regs.TCR.all = 0x4000;
     CpuTimer2Regs.TCR.all = 0x4000;
 
-	init_serialSCIA(&SerialA,115200);
+    init_serialSCIA(&SerialA,115200);
+    //    init_serialSCIC(&SerialC,115200);
+    //    init_serialSCID(&SerialD,115200);
+
 
     // Enable CPU int1 which is connected to CPU-Timer 0, CPU int13
     // which is connected to CPU-Timer 1, and CPU int 14, which is connected
@@ -272,7 +281,7 @@ void main(void)
     IER |= M_INT1;
     IER |= M_INT8;  // SCIC SCID
     IER |= M_INT9;  // SCIA
-    IER |= M_INT12;
+    IER |= M_INT12;	
     IER |= M_INT13;
     IER |= M_INT14;
 
@@ -281,13 +290,10 @@ void main(void)
 	// Enable SWI in the PIE: Group 12 interrupt 9
     PieCtrlRegs.PIEIER12.bit.INTx9 = 1;
 	
-	init_serialSCIC(&SerialC,115200);
-	init_serialSCID(&SerialD,115200);
     // Enable global Interrupts and higher priority real-time debug events
     EINT;  // Enable Global interrupt INTM
     ERTM;  // Enable Global realtime interrupt DBGM
 
-    
     // IDLE loop. Just sit and loop forever (optional):
     while(1)
     {
@@ -433,16 +439,16 @@ void main(void)
     }
 }
 
-
 // SWI_isr,  Using this interrupt as a Software started interrupt
 __interrupt void SWI_isr(void) {
-
-    // These three lines of code allow SWI_isr, to be interrupted by other interrupt functions
-	// making it lower priority than all other Hardware interrupts.  
-	PieCtrlRegs.PIEACK.all = PIEACK_GROUP12;
-    asm("       NOP");                    // Wait one cycle
-    EINT;                                 // Clear INTM to enable interrupts
-	
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER12.all;
+    IER |= M_INT12;
+    IER    &= MINT12;                          // Set "global" priority
+    PieCtrlRegs.PIEIER12.all &= MG12_9;  // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;    // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;    
 	
 	
     // Insert SWI ISR Code here.......
@@ -450,14 +456,27 @@ __interrupt void SWI_isr(void) {
 	
     numSWIcalls++;
     
+    //
+    // Restore registers saved:
+    //
     DINT;
-
+    PieCtrlRegs.PIEIER12.all = TempPIEIER;
 }
 
 // cpu_timer0_isr - CPU Timer0 ISR
 __interrupt void cpu_timer0_isr(void)
 {
-    numTimer0calls++;
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER1.all;
+    IER |= M_INT1;
+    IER    &= MINT1;                         // Set "global" priority
+    PieCtrlRegs.PIEIER1.all &= MG1_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+	
+	
+	numTimer0calls++;
 
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
@@ -479,21 +498,25 @@ __interrupt void cpu_timer0_isr(void)
 
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+	DINT;
+    PieCtrlRegs.PIEIER1.all = TempPIEIER;
 }
 
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void)
 {
-		
+    IER &= MINT13; // Set "global" priority
+    EINT;
+	
     numTimer1calls++;
 }
 
 // cpu_timer2_isr CPU Timer2 ISR
 __interrupt void cpu_timer2_isr(void)
 {
-	// Blink LaunchPad Blue LED
-//    GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
-
+    IER &= MINT14; // Set "global" priority
+    EINT;
+	
     numTimer2calls++;
 	
 	if ((numTimer2calls % 10) == 0) {
