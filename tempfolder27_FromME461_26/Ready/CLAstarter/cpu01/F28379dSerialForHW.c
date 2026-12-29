@@ -15,17 +15,19 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerial.h>
+#include <F28379dSerialForHW.h>
 #include <F2837xD_sci.h>
 #include "LEDPatterns.h"
+#include "F2837xD_SWPrioritizedIsrLevels.h"
 
 serialSCIA_t SerialA;
 serialSCIB_t SerialB; 
 serialSCIC_t SerialC;
 serialSCID_t SerialD;
 
-extern float turn;
-extern uint16_t UARTPrint;
+// Maybe add these if using ESP8266
+//extern float turn;
+//extern uint16_t UARTPrint;
 char RXAdata = 0;
 char RXBdata = 0;
 char RXCdata = 0;
@@ -53,6 +55,11 @@ uint16_t received_CAM_countThreshold2 = 0;
 uint16_t NewCAMDataThreshold2 = 0;  // Flag new data
 CAMRecFloats_t DataFromCameraThreshold2;
 float fromCAMvaluesThreshold2[CAMNUM_FROM_FLOATS];
+
+uint16_t received_CAM_countAprilTag1 = 0;
+uint16_t NewCAMDataAprilTag1 = 0;  // Flag new data
+CAMRecFloats_t DataFromCameraAprilTag1;
+float fromCAMvaluesAprilTag1[CAMNUM_FROM_FLOATS];
 
 uint16_t tempLSB = 0;
 PYRecFloats_t DataFromPython;
@@ -577,7 +584,15 @@ uint16_t serial_sendSCID(serialSCID_t *s, char *data, uint16_t len)
 #pragma CODE_SECTION(TXAINT_data_sent, ".TI.ramfunc");
 #endif
 __interrupt void TXAINT_data_sent(void)
-{
+{    
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_2;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCIA_1(&SerialA.TX,0,&data) == 0) {
         while ( (buf_readSCIA_1(&SerialA.TX,0,&data) == 0)
@@ -590,6 +605,8 @@ __interrupt void TXAINT_data_sent(void)
     }
     SerialA.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -598,7 +615,15 @@ __interrupt void TXAINT_data_sent(void)
 #pragma CODE_SECTION(TXBINT_data_sent, ".TI.ramfunc");
 #endif
 __interrupt void TXBINT_data_sent(void)
-{
+{    
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_4;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCIB_1(&SerialB.TX,0,&data) == 0) {
         while ( (buf_readSCIB_1(&SerialB.TX,0,&data) == 0)
@@ -611,6 +636,8 @@ __interrupt void TXBINT_data_sent(void)
     }
     SerialB.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -620,6 +647,15 @@ __interrupt void TXBINT_data_sent(void)
 #endif
 __interrupt void TXCINT_data_sent(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_6;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+
     char data;
     if (buf_readSCIC_1(&SerialC.TX,0,&data) == 0) {
         while ( (buf_readSCIC_1(&SerialC.TX,0,&data) == 0)
@@ -632,6 +668,8 @@ __interrupt void TXCINT_data_sent(void)
     }
     SerialC.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 //for serialD
@@ -640,6 +678,14 @@ __interrupt void TXCINT_data_sent(void)
 #endif
 __interrupt void TXDINT_data_sent(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_8;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     char data;
     if (buf_readSCID_1(&SerialD.TX,0,&data) == 0) {
         while ( (buf_readSCID_1(&SerialD.TX,0,&data) == 0)
@@ -652,6 +698,8 @@ __interrupt void TXDINT_data_sent(void)
     }
     SerialD.sci->SCIFFTX.bit.TXFFINTCLR = 1;  // TX: clear interrupt flag
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 //for SerialA
@@ -660,6 +708,14 @@ __interrupt void TXDINT_data_sent(void)
 #endif
 __interrupt void RXAINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                          // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_1;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     RXAdata = SciaRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -676,6 +732,8 @@ __interrupt void RXAINT_recv_ready(void)
 
     SciaRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 
 }
 
@@ -685,6 +743,14 @@ __interrupt void RXAINT_recv_ready(void)
 #endif
 __interrupt void RXBINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER9.all;
+    IER |= M_INT9;
+    IER    &= MINT9;                         // Set "global" priority
+    PieCtrlRegs.PIEIER9.all &= MG9_3;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;    
     RXBdata = ScibRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -765,7 +831,8 @@ __interrupt void RXBINT_recv_ready(void)
 
     ScibRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP9;
-
+    DINT;
+    PieCtrlRegs.PIEIER9.all = TempPIEIER;
 }
 
 
@@ -775,6 +842,15 @@ __interrupt void RXBINT_recv_ready(void)
 #endif
 __interrupt void RXCINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_5;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+    
     RXCdata = ScicRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
@@ -904,7 +980,10 @@ __interrupt void RXCINT_recv_ready(void)
 			} else if (collect==1){ //If collect == 1, this is what we want to mainly edit
 				if (RXCdata =='a') {
 					sendingto8266 = 1;
-					sendtoSize = sprintf(sendto8266,"%.5f\r\n",turn);
+					// Dan Block change when using 8266
+					//sendtoSize = sprintf(sendto8266,"%.5f\r\n",turn);
+					float dantmp = 0.0;
+					sendtoSize = sprintf(sendto8266,"%.5f\r\n",dantmp);
 					if (sendtoSize <= 9) {
 						send8266CommandSize = strlen("AT+CIPSEND=0,0\r\n");  // second zero is place holder for a number 1 to 9
 					} else {
@@ -925,8 +1004,8 @@ __interrupt void RXCINT_recv_ready(void)
 					//sscanf(gusarray,"%f %f",&myfloat1,&myfloat2);
 					sscanf(gusarray,"%f",&myfloat1);
 
-					turn = myfloat1;
-					UARTPrint = 1;
+					//turn = myfloat1;
+					//UARTPrint = 1;
 
 					collect = 0;
 					g=0;
@@ -952,6 +1031,8 @@ __interrupt void RXCINT_recv_ready(void)
 
     ScicRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 
@@ -962,6 +1043,14 @@ __interrupt void RXCINT_recv_ready(void)
 #endif
 __interrupt void RXDINT_recv_ready(void)
 {
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER8.all;
+    IER |= M_INT8;
+    IER    &= MINT8;                         // Set "global" priority
+    PieCtrlRegs.PIEIER8.all &= MG8_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
     uint16_t i = 0;//for loop
     RXDdata = ScidRegs.SCIRXBUF.all;
 
@@ -975,7 +1064,7 @@ __interrupt void RXDINT_recv_ready(void)
         RXDdata = RXDdata & 0x00FF;
         if (com_state == 0) {
             if (RXDdata == '*') {
-                com_state = 1; 
+                com_state = 1; //for receiving path
             } else if (RXDdata == 'O') {
                 com_state = 2; //for receiving optitrack data
             } else {
@@ -983,7 +1072,7 @@ __interrupt void RXDINT_recv_ready(void)
             }
         } else if (com_state == 1) {
             if (RXDdata == '*') {
-                com_state = 10; 
+                com_state = 10; // into the read mode
                 received_path_count = 0;
                 newAstarPath = 0;
             } else if (RXDdata == '$') {
@@ -1097,6 +1186,8 @@ __interrupt void RXDINT_recv_ready(void)
     numRXD ++;
     ScidRegs.SCIFFRX.bit.RXFFINTCLR = 1;
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP8;
+    DINT;
+    PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
 

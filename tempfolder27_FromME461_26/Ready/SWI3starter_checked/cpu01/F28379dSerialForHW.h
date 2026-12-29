@@ -2,7 +2,6 @@
 #define F28379DSERIAL_H_
 #include <buffer.h>
 
-
 #define PLL_IMULT           0x28        //40
 #define OSCCLK_KHZ          10000L  //10 MHz
 #define SYSCLKOUT_KHZ   (OSCCLK_KHZ*PLL_IMULT/((ClkCfgRegs.SYSCLKDIVSEL.bit.PLLSYSCLKDIV == 0) ? 1 : (ClkCfgRegs.SYSCLKDIVSEL.bit.PLLSYSCLKDIV*2)))

@@ -15,7 +15,7 @@
 #include "F2837xD_SWPrioritizedIsrLevels.h"
 #include "driverlib.h"
 #include "device.h"
-#include "F28379dSerial.h"
+#include "F28379dSerialForHW.h"
 #include "LEDPatterns.h"
 #include "song.h"
 #include "dsp.h"
@@ -331,12 +331,17 @@ void main(void)
 // cpu_timer0_isr - CPU Timer0 ISR
 __interrupt void cpu_timer0_isr(void)
 {
-    numTimer0calls++;
-
-
-//    if ((numTimer0calls%50) == 0) {
-//        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
-//    }
+    // Set interrupt priority:
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER1.all;
+    IER |= M_INT1;
+    IER    &= MINT1;                         // Set "global" priority
+    PieCtrlRegs.PIEIER1.all &= MG1_7;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
+	
+	
+	numTimer0calls++;
 
     if ((numTimer0calls%10) == 0) {
         UARTPrint = 1;
@@ -359,11 +364,16 @@ __interrupt void cpu_timer0_isr(void)
 
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+	DINT;
+    PieCtrlRegs.PIEIER1.all = TempPIEIER;
 }
 
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void)
 {
+    IER &= MINT13; // Set "global" priority
+    EINT;
+	
     numTimer1calls++;
     PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWIHigh
 }
@@ -371,7 +381,9 @@ __interrupt void cpu_timer1_isr(void)
 // cpu_timer2_isr CPU Timer2 ISR
 __interrupt void cpu_timer2_isr(void)
 {
-
+    IER &= MINT14; // Set "global" priority
+    EINT;
+	
     numTimer2calls++;
     if ((numTimer2calls % 10) == 0) {
         // Blink LaunchPad Blue LED
