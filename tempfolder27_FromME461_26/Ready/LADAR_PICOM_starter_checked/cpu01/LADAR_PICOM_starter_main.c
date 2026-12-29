@@ -46,24 +46,11 @@ uint16_t UARTPrint = 0;
 
 uint32_t timecount = 0;
 
-extern datapts ladar_data[228]; //distance data from LADAR
-
-extern float printPY1;
-extern float printPY2;
-
-extern float LADARrightfront;
-extern float LADARfront;
-
 extern PYSendFloats_t DataToPython;
 extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern float fromPYvalues[PYNUM_TOFROM_FLOATS];
-extern char G_command[]; //command for getting distance -120 to 120 degree
-extern uint16_t G_len; //length of command
-extern xy ladar_pts[228]; //xy data
 
 extern uint16_t LADARpingpong;
-extern float LADARxoffset;
-extern float LADARyoffset;
 
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
@@ -366,7 +353,9 @@ __interrupt void cpu_timer1_isr(void)
 	IER &= MINT13; // Set "global" priority
 	EINT;
 		
-	serial_sendSCIC(&SerialC, G_command, G_len);    
+	serial_sendSCIC(&SerialC, G_command, G_len);   
+    GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
+
 	numTimer1calls++;
 }
 
@@ -376,8 +365,7 @@ __interrupt void cpu_timer2_isr(void)
     IER &= MINT14; // Set "global" priority
     EINT;
 
-    // Blink LaunchPad Blue LED
-    GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
+    PieCtrlRegs.PIEIFR12.bit.INTx9 = 1; // Manually cause the interrupt for the SWI1
 
     numTimer2calls++;
 
