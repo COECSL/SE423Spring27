@@ -282,7 +282,7 @@ __interrupt void DMA_ISR(void)
     // SW Priority Restore registers saved:
     //
     DINT;
-    PieCtrlRegs.PIEIER6.all = TempPIEIER;
+    PieCtrlRegs.PIEIER7.all = TempPIEIER;
 	
 }
 
