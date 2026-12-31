@@ -6,7 +6,8 @@
 #include <limits.h>
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
-#include "F28379dSerial.h"
+#include "F2837xD_SWPrioritizedIsrLevels.h"
+#include "F28379dSerialForSPIRAM.h"
 #include "SpiRAM.h"
 
 uint16_t SpiRAM_total_data = NUM_PACKET*NUM_VAR*PACKET_SIZE;
@@ -172,13 +173,13 @@ float results[200];
 __interrupt void SPIA_isr(void){
 	
 	// Set interrupt priority:
-    //volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER6.all;
-    //IER |= M_INT6;
-    //IER    &= MINT6;                         // Set "global" priority
-    //PieCtrlRegs.PIEIER6.all &= MG6_1;   // Set "group"  priority
-    //PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
-    //__asm("  NOP");
-    //EINT;
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER6.all;
+    IER |= M_INT6;
+    IER    &= MINT6;                         // Set "global" priority
+    PieCtrlRegs.PIEIER6.all &= MG6_1;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
 	
     if (SpiRAM_spi_state == 1) { //this state empty the spirxbuf, write 4 things to spitxbuf to get the data at specified location
         SpiRAM_spi_state = 2;
@@ -253,8 +254,8 @@ __interrupt void SPIA_isr(void){
 	//
     // SW Priority Restore registers saved:
     //
-    //DINT;
-    //PieCtrlRegs.PIEIER6.all = TempPIEIER;
+    DINT;
+    PieCtrlRegs.PIEIER6.all = TempPIEIER;
 }
 
 //
@@ -264,26 +265,24 @@ uint32_t ch4count = 0;
 __interrupt void DMA_ISR(void)
 {
 
-	#warn If you would like to use the SPIRAM in the final project please talk to Dan Block about setting up the interrupt correctly with below commented code
     // Set interrupt priority:
-    //volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER7.all;
-    //IER |= M_INT7;
-    //IER    &= MINT7;                         // Set "global" priority
-    //PieCtrlRegs.PIEIER7.all &= MG7_4;   // Set "group"  priority
-    //PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
-    //__asm("  NOP");
-    //EINT;
+    volatile Uint16 TempPIEIER = PieCtrlRegs.PIEIER7.all;
+    IER |= M_INT7;
+    IER    &= MINT7;                         // Set "global" priority
+    PieCtrlRegs.PIEIER7.all &= MG7_4;   // Set "group"  priority
+    PieCtrlRegs.PIEACK.all = 0xFFFF;   // Enable PIE interrupts
+    __asm("  NOP");
+    EINT;
 	
 	PieCtrlRegs.PIEACK.all = PIEACK_GROUP7; // ACK to receive more interrupts
 
-//    GpioDataRegs.GPBSET.bit.GPIO61 = 1;
     ch4count++;
     
 	//
     // SW Priority Restore registers saved:
     //
-    //DINT;
-    //PieCtrlRegs.PIEIER6.all = TempPIEIER;
+    DINT;
+    PieCtrlRegs.PIEIER7.all = TempPIEIER;
 	
 }
 
@@ -405,7 +404,6 @@ void saveData(float val1, float val2, float val3, float val4, float val5){
                 spiBuf[2*i+2] = to_send[i].parts[0];
                 spiBuf[2*i+3] = to_send[i].parts[1];
             }
-//            GpioDataRegs.GPBCLEAR.bit.GPIO61 = 1;
             EALLOW;
             DmaRegs.CH5.CONTROL.bit.RUN = 1;
             DmaRegs.CH4.CONTROL.bit.RUN = 1;

@@ -15,8 +15,9 @@
 
 #include "F28x_Project.h"     // Device Headerfile and Examples Include File
 #include <buffer.h>
-#include <F28379dSerialForHW.h>
+#include <F28379dSerialForSPIRAM.h>
 #include <F2837xD_sci.h>
+#include "SpiRAM.h"
 #include "LEDPatterns.h"
 #include "F2837xD_SWPrioritizedIsrLevels.h"
 
@@ -702,7 +703,16 @@ __interrupt void TXDINT_data_sent(void)
     PieCtrlRegs.PIEIER8.all = TempPIEIER;
 }
 
-//for SerialA
+extern uint16_t SpiRAM_transmit_done;
+uint16_t SpiRAM_matlab_state = 0; //use for getting sci command
+char SpiRAM_send_info[3];         // send "*, NUM_PACKET, NUM_VAR"
+extern uint16_t SpiRAM_spi_state;
+extern uint32_t SpiRAM_read_packet_count; // the location to read the packet
+extern uint16_t SpiRAM_spi_read_count;    // number of total spi read
+extern uint16_t SpiRAM_buf_len;           // number of things in the buffer
+extern uint32_t SpiRAM_time_entered;      // for assigning address for the writing with DMA
+
+// for SerialA
 #ifdef _FLASH
 #pragma CODE_SECTION(RXAINT_recv_ready, ".TI.ramfunc");
 #endif
@@ -719,15 +729,110 @@ __interrupt void RXAINT_recv_ready(void)
     RXAdata = SciaRegs.SCIRXBUF.all;
 
     /* SCI PE or FE error */
-    if (RXAdata & 0xC000) {
+    if (RXAdata & 0xC000)
+    {
         SciaRegs.SCICTL1.bit.SWRESET = 0;
         SciaRegs.SCICTL1.bit.SWRESET = 1;
         SciaRegs.SCIFFRX.bit.RXFIFORESET = 0;
         SciaRegs.SCIFFRX.bit.RXFIFORESET = 1;
-    } else {
+    }
+    else
+    {
         RXAdata = RXAdata & 0x00FF;
+        numRXA++;
+        // New Code to come
+        if (SpiRAM_transmit_done)
+        {
+            // wait for 0xAA
+            if (SpiRAM_matlab_state == 0)
+            {
+                if (RXAdata == 0xAA)
+                {
+                    SpiRAM_matlab_state = 1;
+                }
+                else if (RXAdata == 0xCC)
+                {
+                    SpiRAM_matlab_state = 10;
+                }
+                else
+                {
+                    SpiRAM_matlab_state = 0;
+                }
+            }
+            else if (SpiRAM_matlab_state == 1)
+            {
+                // wait for 0x55
+                if (RXAdata == 0x55)
+                {
+                    // Set to GPIO19 to manually move chip select high low when not using DMA.
+                    GPIO_SetupPinMux(19, GPIO_MUX_CPU1, 0);  // Set as GPIO19
+                    SpiRAM_matlab_state = 2;
+                    // setup spi rx interrupt for getting data from spiram
+                    SpiRAM_send_info[0] = '*';
+                    SpiRAM_send_info[1] = NUM_PACKET;
+                    SpiRAM_send_info[2] = NUM_VAR;
+                    serial_sendSCIA(&SerialA, SpiRAM_send_info, 3);
+                    SpiaRegs.SPIFFRX.bit.RXFIFORESET = 0; // Write 0 to reset the FIFO pointer to zero, and hold in reset
+                    SpiaRegs.SPIFFRX.bit.RXFFOVFCLR = 1;  // Write 1 to clear SPIFFRX[RXFFOVF] just in case it is set
+                    SpiaRegs.SPIFFRX.bit.RXFFINTCLR = 1;  // Write 1 to clear SPIFFRX[RXFFINT] flag just in case it is set
+                    SpiaRegs.SPIFFRX.bit.RXFFIENA = 1;    // Enable the RX FIFO Interrupt.  RXFFST >= RXFFIL
+                    SpiaRegs.SPIFFRX.bit.RXFIFORESET = 1; // Re-enable receive FIFO operation
+                    SpiaRegs.SPIFFRX.bit.RXFFIL = 1;
+                    SpiRAM_spi_state = 1;
+                    GpioDataRegs.GPACLEAR.bit.GPIO19 = 1;   // slave select low
+                    SpiaRegs.SPITXBUF = 0x0540;             // write0x01 sequential mode(100 0000)
+                }
+                else
+                {
+                    SpiRAM_matlab_state = 0;
+                }
+            }
+            else if (SpiRAM_matlab_state == 2)
+            {
+                if (RXAdata == 0xDD)
+                {
+                    // Set to GPIO19 to manually move chip select high low when not using DMA.
+                    GPIO_SetupPinMux(19, GPIO_MUX_CPU1, 0);  // Set as GPIO19
+                    SpiRAM_spi_state = 1;
 
-        numRXA ++;
+                    SpiaRegs.SPIFFRX.bit.RXFIFORESET = 0;   // Write 0 to reset the FIFO pointer to zero, and hold in reset
+                    SpiaRegs.SPIFFRX.bit.RXFFOVFCLR = 1;    // Write 1 to clear SPIFFRX[RXFFOVF] just in case it is set
+                    SpiaRegs.SPIFFRX.bit.RXFFINTCLR = 1;    // Write 1 to clear SPIFFRX[RXFFINT] flag just in case it is set
+                    SpiaRegs.SPIFFRX.bit.RXFFIENA = 1;      // Enable the RX FIFO Interrupt.  RXFFST >= RXFFIL
+                    SpiaRegs.SPIFFRX.bit.RXFIFORESET = 1;   // Re-enable receive FIFO operation
+                    GpioDataRegs.GPACLEAR.bit.GPIO19 = 1;   // slave select low
+                    SpiaRegs.SPITXBUF = 0x0540;             // write0x01 sequential mode(100 0000)
+
+                    SpiRAM_read_packet_count += 1;
+                    SpiRAM_spi_read_count = 0;
+                    if (SpiRAM_read_packet_count == NUM_PACKET * NUM_VAR)
+                    {
+                        SpiRAM_read_packet_count = 0; // reset packet read location when done reading everything
+                    }
+                }
+                else if (RXAdata == 0xBB)
+                {
+                    SpiRAM_matlab_state = 0;
+                    SpiRAM_spi_state = 0;
+                    SpiRAM_spi_read_count = 0;
+                    SpiaRegs.SPIFFRX.bit.RXFFIL = 2;
+                }
+            }
+            else if (SpiRAM_matlab_state == 10)
+            { // get data command
+                SpiRAM_matlab_state = 0;
+                if (RXAdata == 0x55)
+                {
+                    SpiRAM_transmit_done = 0; // start transmitting
+                    GpioDataRegs.GPFCLEAR.bit.GPIO160 = 1;  // Turn off status LED for SPIRAM transfer
+                    SpiRAM_spi_state = 0;
+                    SpiRAM_spi_read_count = 0;
+                    SpiRAM_buf_len = 0;
+                    SpiRAM_time_entered = 0;
+                    SpiRAM_read_packet_count = 0; // reset packet read for next new packet
+                }
+            }
+        }
     }
 
     SciaRegs.SCIFFRX.bit.RXFFINTCLR = 1;

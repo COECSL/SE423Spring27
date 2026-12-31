@@ -36,8 +36,8 @@
     <file action="copy" path="../../../../../../../driverlib/f2837xd/driverlib/" targetDirectory="device" excludeFromBuild="True" />
     <file action="copy" path="../SPIRAMstarter_main.c" targetDirectory="" />
     <file action="copy" path="../buffer.h" targetDirectory="" />	
-    <file action="copy" path="../F28379dSerial.h" targetDirectory="" />
-    <file action="copy" path="../F28379dSerial.c" targetDirectory="" />
+    <file action="copy" path="../F28379dSerialForSPIRAM.h" targetDirectory="" />
+    <file action="copy" path="../F28379dSerialForSPIRAM.c" targetDirectory="" />
     <file action="copy" path="../LEDPatterns.c" targetDirectory="" />
     <file action="copy" path="../LEDPatterns.h" targetDirectory="" />
     <file action="copy" path="../SpiRAM.h" targetDirectory="" />
